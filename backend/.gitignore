@@ -1,29 +1,36 @@
-# Dependencies
-/node_modules/
+# Dependencies and local environment
 /vendor/
-
-# Local environment and credentials
+/node_modules/
 /.env
 /.env.*
 !/.env.example
+/.phpunit.result.cache
+/.phpunit.cache/
+/.phpactor.yml
 /auth.json
 
-# Build and test output
-/public/build/
-/public/hot
-/public/storage
-/.phpunit.cache/
-/.phpunit.result.cache
-/coverage/
-
-# Generated application caches and runtime files
+# Laravel generated files
 /bootstrap/cache/*
 !/bootstrap/cache/.gitignore
+/public/storage
+/public/hot
+/public/build/
 /storage/*.key
-/storage/app/*
-!/storage/app/.gitignore
-/storage/framework/*
-!/storage/framework/.gitignore
+/storage/app/public/*
+!/storage/app/public/.gitignore
+/storage/framework/cache/*
+!/storage/framework/cache/.gitignore
+/storage/framework/sessions/*
+!/storage/framework/sessions/.gitignore
+/storage/framework/testing/*
+!/storage/framework/testing/.gitignore
+/storage/framework/views/*
+!/storage/framework/views/.gitignore
 /storage/logs/*
 !/storage/logs/.gitignore
-*.log
+/database/*.sqlite
+/database/*.sqlite-*
+
+# Local tooling
+/.phpunit-watcher.yml
+/.phpunit-watcher.cache
