@@ -1,0 +1,56 @@
+@startuml
+title FR-24 - Record Component Disposal - Activity Diagram
+
+|Inventory Staff|
+start
+:Open the component directly\nor from an expiry notice;
+
+|Server — Inventory|
+:Retrieve the component details;
+
+if (Component exists?) then (Yes)
+  |Client|
+  :Display the component details;
+
+  |Inventory Staff|
+  :Confirm the component's identity;
+
+  if (Physical disposal has occurred?) then (Yes)
+    :Confirm physical disposal under the applicable procedure;
+    :Enter the responsible person\nand actual disposal time;
+    :Click the save button;
+
+    |Server — Inventory|
+    :Read the current component state\nand existing disposal record;
+    :Validate disposal data and component state;
+
+    if (Data valid, component exists\nand no disposal record exists?) then (Yes)
+      :Save the linked disposal record and mark\nthe component unavailable as one operation,\nrechecking state and preventing duplicates;
+
+      if (Disposal record saved successfully?) then (Yes)
+        |Client|
+        :Display disposal recording confirmation;
+        stop
+      else (No)
+        |Client|
+        :Explain why the disposal could not be recorded;
+        stop
+      endif
+
+    else (No)
+      |Client|
+      :Reject disposal recording and explain why;
+      stop
+    endif
+
+  else (No)
+    stop
+  endif
+
+else (No)
+  |Client|
+  :Explain that the component does not exist;
+  stop
+endif
+
+@enduml
