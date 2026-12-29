@@ -1,0 +1,7 @@
+{
+  "name": "blood-bank-access-verification",
+  "private": true,
+  "type": "module",
+  "scripts": { "test": "playwright test", "test:list": "playwright test --list" },
+  "devDependencies": { "@playwright/test": "1.65.0" }
+}

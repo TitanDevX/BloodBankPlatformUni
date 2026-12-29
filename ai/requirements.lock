@@ -1,0 +1,2 @@
+# Python standard library only. No third-party dependencies.
+# Local verification: CPython 3.12.10; compatible family >=3.12,<3.13.

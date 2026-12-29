@@ -1,82 +1,388 @@
-import { useEffect, useRef, useState } from 'react';
-import { ArrowRight, ArrowLeft, Eye, EyeOff, LockKeyhole, Mail, ShieldCheck, CircleHelp, ChevronDown, Check, Menu, X, LogOut, LayoutDashboard, Building2, Droplets, Users, ClipboardList, FlaskConical, Package, GitBranch, ChartNoAxesCombined, FileText, Settings2, Search, Bell, HeartHandshake } from 'lucide-react';
-import Brand from './components/Brand.jsx';
-import NetworkIllustration from './components/NetworkIllustration.jsx';
-import { api } from './lib/api.js';
-import { getAccess, roles, roleCode } from './lib/access.js';
+import { useCallback, useEffect, useRef, useState } from "react";
+import {
+  Link,
+  Navigate,
+  NavLink,
+  Route,
+  Routes,
+  useLocation,
+} from "react-router-dom";
+import { api, sessionData } from "./lib/api.js";
+import SignIn from "./pages/SignIn.jsx";
+import WorkspaceHome from "./pages/WorkspaceHome.jsx";
+import Organizations from "./pages/Organizations.jsx";
+import Staff from "./pages/Staff.jsx";
+import Donors from "./pages/Donors.jsx";
+import AttemptQueue from "./pages/AttemptQueue.jsx";
+import AttemptDetails from "./pages/AttemptDetails.jsx";
+import VisitTicket from "./pages/VisitTicket.jsx";
+import CollectionLabelSheet from "./pages/CollectionLabelSheet.jsx";
+import RequestWorkspace from "./pages/RequestWorkspace.jsx";
+import ExpiryNotices from "./pages/ExpiryNotices.jsx";
+import SavedForecasts from "./pages/SavedForecasts.jsx";
+import Inventory from "./pages/Inventory.jsx";
 
-const icons = { Overview: LayoutDashboard, Organizations: Building2, Inventory: Droplets, Donors: Users, Donations: HeartHandshake, Requests: ClipboardList, Components: Package, 'Screening results': FlaskConical, 'Release decisions': ShieldCheck, 'Donor notifications': Mail, 'Expiry & disposal': Package, 'Allocations & issues': GitBranch, Traceability: GitBranch, Reports: FileText, 'Demand forecast': ChartNoAxesCombined, 'Staff & access': Users, 'Audit trail': ClipboardList, 'Issue records': Package };
-const getRoute = () => window.location.hash.slice(1) || '/login';
-const go = (path) => { window.location.hash = path; };
-
-function Modal({ title, children, onClose }) {
-  const ref = useRef(null);
-  useEffect(() => { const dialog = ref.current; dialog.showModal(); return () => dialog.close(); }, []);
-  return <dialog ref={ref} className="modal" onCancel={onClose} onClick={e => { if (e.target === e.currentTarget) onClose(); }}><div className="modal-heading"><h2>{title}</h2><button className="icon-button" aria-label="Close dialog" onClick={onClose}><X size={20}/></button></div>{children}</dialog>;
-}
-function Field({ label, icon: Icon, children, ...props }) {
-  return <label className="field"><span>{label}</span><span className="input-wrap">{Icon && <Icon size={18} aria-hidden="true"/>}<input {...props}/>{children}</span></label>;
-}
-
-function AuthPage({ onLogin, onDemo, openInfo }) {
-  const [showPassword, setShowPassword] = useState(false);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState('');
-  useEffect(() => { document.title = 'Sign in · SBN'; }, []);
-  async function submit(event) {
-    event.preventDefault(); setError('');
-    const data = Object.fromEntries(new FormData(event.currentTarget));
-    setBusy(true);
-    try { await onLogin({ email: data.email.trim(), password: data.password }); } catch (e) { setError(e.message); } finally { setBusy(false); }
-  }
-  return <div className="auth-page"><header className="public-header"><Brand/><button className="text-button support-link" onClick={() => openInfo('support')}><CircleHelp size={16}/> Need a hand? <span>Get support <ArrowRight size={14}/></span></button></header>
-    <main className="auth-card"><section className="story-panel"><div className="story-copy"><span className="eyebrow"><span/> ONE NETWORK. SHARED PURPOSE.</span><h1>Connected care.<br/>From donor<br/><em>to patient.</em></h1><p>Bringing blood banks and hospitals together,<br className="desktop-break"/> so every donation can make a difference.</p></div><NetworkIllustration/><div className="story-bottom"><div className="story-line"/><p>A little coordination.<br/><strong>A life-changing difference.</strong></p><span className="story-stamp"><HeartHandshake size={21}/></span></div></section>
-    <section className="form-panel"><div className="auth-form-container"><div className="form-heading"><span className="welcome-icon"><HeartHandshake size={24} strokeWidth={1.6}/></span><h2>Welcome back.</h2><p>Sign in to your connected care workspace.</p></div>
-      <form onSubmit={submit}>
-        <Field label="Work email" icon={Mail} name="email" type="email" autoComplete="username" placeholder="you@organization.org" required maxLength={254}/>
-        <Field label="Password" icon={LockKeyhole} name="password" type={showPassword ? 'text' : 'password'} autoComplete="current-password" placeholder="Enter your password" required maxLength={256}><button className="password-toggle" type="button" aria-label={showPassword ? 'Hide password' : 'Show password'} aria-pressed={showPassword} onClick={() => setShowPassword(!showPassword)}>{showPassword ? <EyeOff size={18}/> : <Eye size={18}/>}</button></Field><div className="form-options"><span><ShieldCheck size={14}/> Private staff access</span><button type="button" className="text-button" onClick={() => openInfo('password')}>Forgot password?</button></div>
-        {error && <div className="form-error" role="alert">{error}</div>}
-        <button className="primary-button" type="submit" disabled={busy}>{busy ? 'Signing in…' : 'Sign in'}{!busy && <ArrowRight size={18}/>}</button>
-      </form><p className="auth-switch">Need an account? Contact your administrator.</p>
-      <div className="divider"><span>TAKE A LOOK AROUND</span></div><button className="demo-button" onClick={onDemo}><LayoutDashboard size={17}/> Explore the demo workspace <ArrowRight size={16}/></button><p className="demo-caption">A guided preview. No patient or donor data.</p>
-      <div className="secure-note"><ShieldCheck size={15}/><span>Organization-scoped access. Carefully connected.</span></div>
-    </div></section></main><footer className="public-footer"><span>© {new Date().getFullYear()} Syrian Blood Network. Every connection matters.</span><nav aria-label="Footer"><button onClick={() => openInfo('privacy')}>Privacy</button><span>·</span><button onClick={() => openInfo('access')}>Access & security</button></nav><span className="footer-purpose"><span/> Built around better care</span></footer></div>;
+function Brand() {
+  return (
+    <Link className="brand" to="/" aria-label="Blood Bank Platform home">
+      <span className="brand-icon" aria-hidden="true">
+        ✚
+      </span>
+      <span>
+        Blood Bank<span className="brand-secondary">Platform</span>
+      </span>
+    </Link>
+  );
 }
 
-function Workspace({ session, onSignOut, onDemoRole, route, openInfo }) {
-  const [mobile, setMobile] = useState(false);
-  const [search, setSearch] = useState('');
-  const access = getAccess(session.user);
-  const requested = decodeURIComponent(route.split('/')[2] || 'Overview');
-  const permitted = access?.nav.includes(requested);
-  const current = permitted ? requested : 'Access unavailable';
-  useEffect(() => { setMobile(false); setSearch(''); document.title = `${current} · SBN`; }, [current]);
-  const links = access?.nav ?? [];
-  const navigate = (name) => go(`/workspace/${encodeURIComponent(name)}`);
-  return <div className="workspace"><a className="skip-link" href="#main-content" onClick={e => { e.preventDefault(); document.getElementById('main-content')?.focus(); }}>Skip to content</a>{mobile && <button className="sidebar-scrim" aria-label="Close navigation" onClick={() => setMobile(false)}/>}
-    <aside className={`sidebar ${mobile ? 'is-open' : ''}`}><div className="sidebar-brand"><Brand/><button className="icon-button mobile-close" onClick={() => setMobile(false)} aria-label="Close navigation"><X size={20}/></button></div><div className="org-context"><span className="org-icon"><Building2 size={21}/></span><div><strong>{session.demo ? (roleCode(session.user) === 'hospital_requester' ? 'Al Shifa Hospital' : 'Damascus Blood Bank') : 'Assigned organization'}</strong><small>{access?.scope || 'Unrecognized role'}</small></div><LockKeyhole size={13}/></div><span className="nav-caption">WORKSPACE</span><nav aria-label="Main navigation">{links.map(name => { const Icon = icons[name] || FileText; return <a key={name} href={`#/workspace/${encodeURIComponent(name)}`} aria-current={current === name ? 'page' : undefined} className={current === name ? 'active' : ''}><Icon size={19}/><span>{name}</span>{current === name && <span className="nav-active-dot"/>}</a>; })}</nav><div className="sidebar-bottom"><div className="sidebar-help"><HeartHandshake size={23}/><strong>A connected team.<br/>A shared purpose.</strong><button className="text-button" onClick={() => openInfo('support')}>We’re here to help <ArrowRight size={14}/></button></div><button className="profile-button" onClick={() => openInfo('profile')}><span className="avatar">{session.user.displayName?.slice(0, 1) || 'S'}</span><span><strong>{session.user.displayName || 'Staff member'}</strong><small>{access?.label || 'Staff account'}</small></span><Settings2 size={17}/></button></div></aside>
-    <div className="workspace-body"><header className="workspace-header"><div className="breadcrumbs"><button className="icon-button mobile-menu" aria-label="Open navigation" onClick={() => setMobile(true)}><Menu size={21}/></button><span>Workspace</span><span>/</span><strong>{current}</strong></div><div className="header-actions"><button className="text-button" onClick={() => openInfo('support')}><CircleHelp size={17}/><span>Support</span></button><button className="icon-button" aria-label="Notifications" onClick={() => openInfo('notifications')}><Bell size={19}/></button><span className="header-separator"/><button className="icon-button" aria-label="Sign out" onClick={onSignOut}><LogOut size={19}/></button></div></header>
-    {session.demo && <div className="demo-banner"><span><span className="preview-dot"/><strong>Demo workspace</strong><span className="demo-banner-description"> — Explore the navigation for each staff role.</span></span><label>Preview as <select aria-label="Preview staff role" value={roleCode(session.user)} onChange={e => onDemoRole(e.target.value)}>{Object.entries(roles).map(([key, role]) => <option key={key} value={key}>{role.label}</option>)}</select><ChevronDown size={14}/></label></div>}
-    <main className="workspace-main" id="main-content" tabIndex={-1}><div className="page-title"><div><span className="eyebrow">{access?.scope || 'STAFF WORKSPACE'}</span><h1>{current === 'Overview' ? `A good day to make a difference.` : current}</h1><p>{current === 'Overview' ? `Welcome${session.user.displayName ? `, ${session.user.displayName.split(' ')[0]}` : ''}. Everything you need, connected in one place.` : 'Your organization. Your responsibilities. One connected workspace.'}</p></div><span className="scope-badge"><ShieldCheck size={15}/> {session.demo ? 'Preview data only' : 'Role-based access'}</span></div>
-    {current === 'Overview' ? <><section className="workspace-welcome"><div><span className="eyebrow">CARE, COORDINATED</span><h2>Every step connected.<br/><em>Every donation counts.</em></h2><p>Move from your daily responsibilities to the bigger picture, with a workspace built around your role.</p><button className="primary-button" onClick={() => navigate(links[1])}>Open {links[1]?.toLowerCase()} <ArrowRight size={17}/></button></div><NetworkIllustration/></section><div className="section-title"><h2>Your workspace</h2><span>{links.length - 1} connected areas</span></div><div className="shortcut-grid">{links.filter(n => n !== 'Overview').slice(0, 6).map(name => { const Icon = icons[name]; return <button className="shortcut-card" key={name} onClick={() => navigate(name)}><span className="shortcut-icon"><Icon size={22}/></span><h3>{name}</h3><p>{descriptions[name] || 'Access your permitted records and workflows.'}</p><span className="shortcut-link">Open workspace <ArrowRight size={15}/></span></button>; })}</div><div className="workspace-footnote"><ShieldCheck size={17}/><p>Access follows your assigned role and organization. {session.demo ? 'The demo contains no operational records and does not perform clinical actions.' : 'Operational modules will appear here when their services are connected.'}</p></div></> : <section className="module-panel"><div className="module-toolbar"><h2>{current}</h2>{permitted && <label className="module-search"><Search size={17}/><input aria-label={`Search ${current.toLowerCase()}`} placeholder="Find a workspace area…" value={search} onChange={e => setSearch(e.target.value)}/></label>}</div><div className="module-empty"><span className="empty-icon">{(() => { const Icon = icons[current] || LockKeyhole; return <Icon size={30} strokeWidth={1.4}/>; })()}</span><span className="eyebrow">{permitted ? 'WORKSPACE FOUNDATION' : 'RESTRICTED AREA'}</span><h2>{permitted ? 'A place for the work that matters.' : 'This area isn’t available to your role.'}</h2><p>{permitted ? `${descriptions[current] || 'Your role gives you access to this area.'} This screen establishes the shared layout and navigation; operational records are not connected yet.` : 'Choose one of your available workspace areas to continue.'}</p><button className="secondary-button" onClick={() => navigate('Overview')}><ArrowLeft size={16}/> Back to overview</button></div>{search && <div className="search-results" aria-live="polite">{links.filter(n => n.toLowerCase().includes(search.toLowerCase())).length ? links.filter(n => n.toLowerCase().includes(search.toLowerCase())).map(n => <button key={n} onClick={() => navigate(n)}>{n}<ArrowRight size={14}/></button>) : <p>No workspace areas match “{search}”.</p>}</div>}</section>}
-    </main><footer className="workspace-footer"><span>Syrian Blood Network · Every connection matters.</span><span>Connected care starts with you.</span></footer></div></div>;
+function NotFound() {
+  return (
+    <section className="workspace-page">
+      <p className="eyebrow">Page not found</p>
+      <h1>Let’s get you back.</h1>
+      <p className="page-intro">
+        Check the address or return to the home page.
+      </p>
+      <Link className="button primary" to="/">
+        Return home
+      </Link>
+    </section>
+  );
 }
-const descriptions = { Organizations: 'Find the blood banks and hospitals in your permitted network.', Donors: 'Keep donor profiles and donation history connected.', Donations: 'Follow donation attempts, eligibility and collection progress.', Inventory: 'View component availability within your authorized scope.', Requests: 'Follow complete blood requests from submission to issue.', Components: 'Keep prepared components linked to their original donation.', 'Screening results': 'Record and review donation-specific laboratory results.', 'Release decisions': 'Review screening and record authorized release decisions.', 'Staff & access': 'Review staff access within your assigned permissions.', Traceability: 'Follow permitted component and request histories.', Reports: 'Review operational activity for your authorized organization.', 'Demand forecast': 'Explore saved forecasts and anticipated blood demand.' };
+
+function ProtectedPage({
+  session,
+  sessionError,
+  onRetry,
+  permission,
+  children,
+}) {
+  if (sessionError)
+    return (
+      <section className="workspace-page">
+        <h1>Connection unavailable</h1>
+        <p className="page-intro">
+          We could not check your current access. Please try again.
+        </p>
+        <button className="button secondary" onClick={onRetry}>
+          Try again
+        </button>
+      </section>
+    );
+  if (session === undefined)
+    return (
+      <p className="workspace-page" role="status">
+        Checking your session…
+      </p>
+    );
+  if (!session) return <Navigate to="/sign-in" replace />;
+  if (permission && !session.permissions.includes(permission))
+    return (
+      <section className="workspace-page">
+        <h1>Access not available</h1>
+        <p className="page-intro">
+          This action is not available in your current workspace.
+        </p>
+        <Link className="button secondary" to="/workspace">
+          Your workspace
+        </Link>
+      </section>
+    );
+  return children;
+}
 
 export default function App() {
-  const [route, setRoute] = useState(getRoute);
-  const [session, setSession] = useState(null);
-  const [info, setInfo] = useState(null);
-  const [sessionError, setSessionError] = useState('');
-  useEffect(() => { const listener = () => setRoute(getRoute()); window.addEventListener('hashchange', listener); return () => window.removeEventListener('hashchange', listener); }, []);
-  useEffect(() => { if (route === '/register' || (!session && route.startsWith('/workspace'))) go('/login'); }, [session, route]);
-  async function login(credentials) {
-    const result = await api('/sessions', { method: 'POST', body: JSON.stringify(credentials) });
-    if (!getAccess(result.user) || !result.accessToken || result.user.active === false) throw new Error('Your account does not have an active supported role. Please contact your administrator.');
-    setSession({ ...result, demo: false }); go('/workspace/Overview');
+  const [session, setSession] = useState(undefined);
+  const [sessionError, setSessionError] = useState(false);
+  const [logoutError, setLogoutError] = useState("");
+  const [loggingOut, setLoggingOut] = useState(false);
+  const refreshSession = useCallback(async () => {
+    try {
+      const result = await api("/session");
+      setSession(sessionData(result));
+      setSessionError(false);
+    } catch (failure) {
+      if (failure.status === 401) {
+        setSession(null);
+        setSessionError(false);
+      } else setSessionError(true);
+    }
+  }, []);
+  useEffect(() => {
+    refreshSession();
+    window.addEventListener("focus", refreshSession);
+    return () => window.removeEventListener("focus", refreshSession);
+  }, [refreshSession]);
+  async function logout() {
+    setLoggingOut(true);
+    setLogoutError("");
+    try {
+      await api("/logout", { method: "POST" });
+      setSession(null);
+    } catch (failure) {
+      setLogoutError(failure.message);
+    } finally {
+      setLoggingOut(false);
+    }
   }
-  function demo(role = 'bank_admin') { setSession({ demo: true, user: { displayName: 'Alex Morgan', role, active: true } }); go('/workspace/Overview'); }
-  async function logout() { if (session && !session.demo) { try { await api('/sessions/current', { method: 'DELETE', token: session.accessToken }); } catch { setSessionError('The service could not confirm session revocation. You have been signed out of this browser.'); } } setSession(null); go('/login'); }
-  const infoText = { support: ['A little help, when you need it.', 'For sign-in or organization access, contact your blood bank or hospital administrator. They can verify your staff account, assigned role and organization.'], password: ['Let’s get you back in.', 'Contact your organization’s administrator to regain access. Password recovery is managed by your organization; an automated reset service is not connected.'], privacy: ['Care for people. Respect their data.', 'This frontend keeps authentication tokens in memory only. The demo uses no patient or donor records. Your organization’s published privacy policy should be linked before deployment.'], access: ['The right access, for your role.', 'Staff accounts are provisioned by administrators. Navigation follows the documented role matrix. The connected backend enforces role and organization permissions on protected requests. Donors do not have login accounts.'], notifications: ['You’re all caught up here.', 'Notifications are not connected in this workspace preview. Screening follow-up messages will belong to the authorized donor notification workflow.'], profile: ['Your workspace profile', `${session?.user.displayName || 'Staff member'} · ${getAccess(session?.user)?.label || 'Staff account'}. ${session?.demo ? 'This is a demo profile. Change the role using the preview selector above the workspace.' : 'Contact your administrator to update your account or assigned organization.'}`] };
-  return <>{session && route.startsWith('/workspace') ? <Workspace session={session} route={route} onSignOut={logout} onDemoRole={demo} openInfo={setInfo}/> : <AuthPage onLogin={login} onDemo={() => demo()} openInfo={setInfo}/>}{sessionError && <div className="session-toast" role="alert">{sessionError}<button className="icon-button" aria-label="Dismiss message" onClick={() => setSessionError('')}><X size={16}/></button></div>}{info && <Modal title={infoText[info][0]} onClose={() => setInfo(null)}><p>{infoText[info][1]}</p>{info === 'support' && <div className="info-callout"><Mail size={18}/><span>Use your organization’s internal support channel.</span></div>}<button className="primary-button" onClick={() => setInfo(null)}>Got it <Check size={17}/></button></Modal>}</>;
+  function signedIn(nextSession) {
+    setSession(nextSession);
+    setSessionError(false);
+  }
+  const location = useLocation();
+  const previousPath = useRef(location.pathname);
+  useEffect(() => {
+    const pageTitles = {
+      "/": "Blood Bank Platform",
+      "/sign-in": "Staff sign-in",
+      "/workspace": "Your workspace",
+      "/staff": "Staff accounts",
+      "/organizations": "Organizations",
+      "/donors": "Donor profiles",
+      "/attempts": "Donation queues",
+      "/hospital/requests": "Hospital requests",
+      "/bank/requests": "Hospital requests",
+      "/bank/inventory": "Inventory",
+      "/bank/expiry-notices": "Expiry notices",
+      "/bank/forecasts": "Saved forecasts",
+    };
+    document.title = `${pageTitles[location.pathname] || "Staff portal"} · Blood Bank Platform`;
+    if (previousPath.current !== location.pathname)
+      document.getElementById("main")?.focus();
+    previousPath.current = location.pathname;
+  }, [location.pathname]);
+  return (
+    <>
+      <a className="skip-link" href="#main">
+        Skip to content
+      </a>
+      <header className="site-header">
+        <div className="header-inner">
+          <Brand />
+          {session ? (
+            <button className="button secondary" onClick={logout} disabled={loggingOut}>
+              {loggingOut ? "Signing out…" : "Sign out"}
+            </button>
+          ) : (
+            <NavLink className="signin-link" to="/sign-in">Staff sign-in</NavLink>
+          )}
+        </div>
+      </header>
+      <div className={session ? "staff-layout" : undefined}>
+        {session && (
+          <nav className="staff-sidebar" aria-label="Staff navigation">
+            {session.permissions.includes("organizations.manage") && (
+              <NavLink to="/organizations">Organizations</NavLink>
+            )}
+            {session.permissions.includes("staff.view") && (
+              <NavLink to="/staff">Staff</NavLink>
+            )}
+            {session.permissions.includes("donors.manage") && (
+              <NavLink to="/donors">Donors</NavLink>
+            )}
+            {session.permissions.includes("attempts.view") && (
+              <NavLink to="/attempts">Donation queues</NavLink>
+            )}
+            {session.permissions.includes("requests.submit") && (
+              <NavLink to="/hospital/requests">Requests</NavLink>
+            )}
+            {session.permissions.includes("forecasts.view") && (
+              <NavLink to="/bank/forecasts">Saved forecasts</NavLink>
+            )}
+            {session.permissions.includes("inventory.view") && (
+              <NavLink to="/bank/inventory">Inventory</NavLink>
+            )}
+            {session.permissions.includes("inventory.expiry.view") && (
+              <NavLink to="/bank/expiry-notices">Expiry notices</NavLink>
+            )}
+            {session.permissions.includes("requests.bank") && (
+              <NavLink to="/bank/requests">Hospital requests</NavLink>
+            )}
+          </nav>
+        )}
+      <main id="main" tabIndex={-1}>
+        {logoutError && (
+          <p className="form-message" role="alert">
+            {logoutError}
+          </p>
+        )}
+        <Routes>
+          <Route
+            path="/donors"
+            element={
+              <ProtectedPage
+                session={session}
+                sessionError={sessionError}
+                onRetry={refreshSession}
+                permission="donors.manage"
+              >
+                <Donors key={session?.active_assignment_id} />
+              </ProtectedPage>
+            }
+          />
+          <Route
+            path="/attempts"
+            element={
+              <ProtectedPage
+                session={session}
+                sessionError={sessionError}
+                onRetry={refreshSession}
+                permission="attempts.view"
+              >
+                <AttemptQueue key={session?.active_assignment_id} session={session} />
+              </ProtectedPage>
+            }
+          />
+          <Route
+            path="/attempts/:id"
+            element={
+              <ProtectedPage
+                session={session}
+                sessionError={sessionError}
+                onRetry={refreshSession}
+                permission="attempts.view"
+              >
+                <AttemptDetails
+                  key={`${session?.active_assignment_id}-${location.pathname}`}
+                  session={session}
+                />
+              </ProtectedPage>
+            }
+          />
+          <Route
+            path="/attempts/:id/ticket"
+            element={
+              <ProtectedPage
+                session={session}
+                sessionError={sessionError}
+                onRetry={refreshSession}
+                permission="tickets.view"
+              >
+                <VisitTicket
+                  key={`${session?.active_assignment_id}-${location.pathname}`}
+                />
+              </ProtectedPage>
+            }
+          />
+          <Route
+            path="/attempts/:id/collection/labels"
+            element={
+              <ProtectedPage
+                session={session}
+                sessionError={sessionError}
+                onRetry={refreshSession}
+                permission="screening.manage"
+              >
+                <CollectionLabelSheet key={`${session?.active_assignment_id}-${location.pathname}`} />
+              </ProtectedPage>
+            }
+          />
+          <Route path="/" element={<Navigate replace to={session ? "/workspace" : "/sign-in"} />} />
+          <Route
+            path="/sign-in"
+            element={<SignIn session={session} onSession={signedIn} />}
+          />
+          <Route
+            path="/workspace"
+            element={
+              <ProtectedPage
+                session={session}
+                sessionError={sessionError}
+                onRetry={refreshSession}
+              >
+                <WorkspaceHome session={session} onSession={signedIn} />
+              </ProtectedPage>
+            }
+          />
+          <Route
+            path="/organizations"
+            element={
+              <ProtectedPage
+                session={session}
+                sessionError={sessionError}
+                onRetry={refreshSession}
+                permission="organizations.manage"
+              >
+                <Organizations />
+              </ProtectedPage>
+            }
+          />
+          <Route
+            path="/staff"
+            element={
+              <ProtectedPage
+                session={session}
+                sessionError={sessionError}
+                onRetry={refreshSession}
+                permission="staff.view"
+              >
+                <Staff session={session} onRefreshSession={refreshSession} />
+              </ProtectedPage>
+            }
+          />
+          <Route
+            path="/hospital/requests"
+            element={
+              <ProtectedPage
+                session={session}
+                sessionError={sessionError}
+                onRetry={refreshSession}
+                permission="requests.submit"
+              >
+                <RequestWorkspace key={session?.active_assignment_id} />
+              </ProtectedPage>
+            }
+          />
+          <Route
+            path="/bank/requests"
+            element={
+              <ProtectedPage
+                session={session}
+                sessionError={sessionError}
+                onRetry={refreshSession}
+                permission="requests.bank"
+              >
+                <RequestWorkspace bank key={session?.active_assignment_id} />
+              </ProtectedPage>
+            }
+          />
+          <Route
+            path="/bank/expiry-notices"
+            element={
+              <ProtectedPage
+                session={session}
+                sessionError={sessionError}
+                onRetry={refreshSession}
+                permission="inventory.expiry.view"
+              >
+                <ExpiryNotices key={session?.active_assignment_id} />
+              </ProtectedPage>
+            }
+          />
+          <Route
+            path="/bank/forecasts"
+            element={
+              <ProtectedPage session={session} sessionError={sessionError} onRetry={refreshSession} permission="forecasts.view">
+                <SavedForecasts key={session?.active_assignment_id} canGenerate={session?.permissions?.includes("forecasts.generate")} />
+              </ProtectedPage>
+            }
+          />
+          <Route
+            path="/bank/inventory"
+            element={
+              <ProtectedPage session={session} sessionError={sessionError} onRetry={refreshSession} permission="inventory.view">
+                <Inventory key={session?.active_assignment_id} />
+              </ProtectedPage>
+            }
+          />
+          <Route path="*" element={<NotFound />} />
+        </Routes>
+      </main>
+      </div>
+      <footer className="site-footer">
+        <Brand />
+        <p>Built around people. Connected through care.</p>
+      </footer>
+    </>
+  );
 }

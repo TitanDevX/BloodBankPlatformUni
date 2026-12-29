@@ -1,0 +1,71 @@
+name: Foundation verification
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  foundation:
+    runs-on: ubuntu-latest
+    services:
+      mysql:
+        image: mysql:8.0.44
+        env:
+          MYSQL_ROOT_PASSWORD: ci-synthetic-password
+          MYSQL_DATABASE: blood_bank_foundation
+        ports: ['3306:3306']
+        options: >-
+          --health-cmd="mysqladmin ping -h localhost -pci-synthetic-password"
+          --health-interval=5s --health-timeout=5s --health-retries=20
+    env:
+      DB_CONNECTION: mysql
+      DB_HOST: 127.0.0.1
+      DB_PORT: 3306
+      DB_USERNAME: root
+      DB_PASSWORD: ci-synthetic-password
+      DB_DATABASE: blood_bank_foundation
+      FORECAST_SERVICE_URL: http://127.0.0.1:8900
+      FORECAST_SERVICE_TOKEN: ci-synthetic-service-token
+      APP_DEBUG: 'false'
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '26'
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.5'
+          extensions: pdo_mysql, mbstring, xml, curl
+          tools: composer:v2
+          coverage: none
+      - name: Install locked dependencies
+        run: |
+          composer --working-dir=backend install --no-interaction --prefer-dist
+          npm --prefix frontend ci
+          npm --prefix tests/foundation ci
+          npm --prefix tests/access ci
+          npm --prefix tests/intake ci
+          cd tests/foundation && npx playwright install --with-deps chromium
+      - name: Configure isolated schemas
+        run: |
+          cp backend/.env.example backend/.env
+          cp backend/.env.example backend/.env.testing
+          php backend/artisan key:generate --force
+          php backend/artisan key:generate --env=testing --force
+          php -r '$db=new PDO("mysql:host=127.0.0.1;port=3306", "root", getenv("DB_PASSWORD")); $db->exec("CREATE DATABASE blood_bank_foundation_test");'
+          php backend/artisan migrate --force
+          DB_DATABASE=blood_bank_foundation_test php backend/artisan migrate --env=testing --force
+      - name: Start read-only foundation services
+        run: |
+          mkdir -p impl_docs/phase-2/evidence/ci
+          python3 ai/server.py > impl_docs/phase-2/evidence/ci/ai.log 2>&1 &
+          (cd backend && php artisan serve --host=127.0.0.1 --port=8000) > impl_docs/phase-2/evidence/ci/api.log 2>&1 &
+          npm --prefix frontend run dev > impl_docs/phase-2/evidence/ci/frontend.log 2>&1 &
+          python3 scripts/wait-foundation.py
+      - name: Execute foundation checks
+        run: bash scripts/check-foundation.sh
+      - name: Execute isolated access browser checks
+        run: python3 scripts/run-access-checks.py
+      - name: Execute isolated intake browser checks
+        run: python3 scripts/run-intake-checks.py

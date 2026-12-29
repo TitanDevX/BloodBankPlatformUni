@@ -7,6 +7,23 @@
 !/frontend/
 !/backend/
 !/ai/
+!/AGENTS.md
+!/README.md
+!/start.command
+!/scripts/
+!/tests/
+!/.github/
+
+# Local implementation plans, workbooks and test evidence
+/impl_docs/
+
+# Local generated services, credentials and test artifacts
+/.local/
+**/node_modules/
+**/playwright-report/
+**/test-results/
+__pycache__/
+*.py[cod]
 
 # Large local workflow image
 /docs/full-flow.tiff

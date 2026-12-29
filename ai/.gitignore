@@ -11,7 +11,7 @@ __pycache__/
 .ipynb_checkpoints/
 
 # Virtual environments and secrets
-/.venv/
+.venv/
 /venv/
 /env/
 /.env

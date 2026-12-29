@@ -1,34 +1,56 @@
-# SBN — Syrian Blood Network frontend
+# Blood Bank Platform frontend
 
-React + Vite frontend for the blood bank platform. All project changes are contained in `frontend/`.
+React with straightforward page components, local state and a small HTTP helper. The app includes staff and organization screens, Phase5 donor intake, and Phase7 hospital request search/submission and bank request decisions. No form engine, state framework or client-side permission authority is introduced.
 
 ## Run
 
+Start the full stack with [the root launcher](../README.md). To run the frontend separately with Laravel already running, use:
+
 ```sh
-npm install
+npm ci
 npm run dev
 ```
 
-On Windows PowerShell with restricted script execution, use `npm.cmd` instead of `npm`.
+Open http://127.0.0.1:5173. The Vite `/api` proxy uses Laravel8000; `API_PROXY_TARGET` can override it. No frontend database credentials or service token is needed. A built deployment needs history routing to index.html and the same-origin API proxy; Vite preview alone does not supply the API proxy.
 
-`npm run build` creates `dist/`; `npm test` checks role navigation and the session API client.
+## Demand forecast screen
 
-## Screens
+Blood Bank Administrators can generate a 7-day or 30-day forecast for a component and ABO/Rh combination in **Saved forecasts**. The browser submits the selection to Laravel and polls for the saved result. The chart shows historical requested units and persisted daily estimates, with exact values in the accompanying lists. Historical reads remain available when the AI service is offline. See [forecast setup and data requirements](../ai/README.md).
 
-- `#/login`: staff sign-in, password visibility, validation, recovery guidance, demo entry.
-- Staff accounts are created by an administrator through the backend API. There is no public registration screen.
-- `#/workspace/Overview`: responsive shared workspace with role-specific navigation. Demo mode previews all eight documented roles, and contains no operational records. Module destinations are explicit layout placeholders, not implemented clinical workflows.
+## Code map
 
-## Connect authentication
+- `src/App.jsx`: public overview/previews, application navigation, session refresh and protected page gates.
+- `src/pages/SignIn.jsx`: labeled login form, server denial, password reset after success.
+- `src/pages/WorkspaceHome.jsx`: current assignment and explicit workspace choice.
+- `src/pages/Organizations.jsx`: organization list and an explicit bank/hospital registration form.
+- `src/pages/Staff.jsx`: scoped list, plain create/update forms and assignment-removal confirmation. Unchanged role assignments are not replaced during a name/email edit.
+- `src/pages/FormError.jsx`: readable server field messages and error focus target.
+- `src/pages/Donors.jsx` and `DonorForm.jsx`: shared identity/contact lookup and explicit forms, human identity confirmation and bank-scoped visit history. Same-ID profile reuse never skips identity confirmation.
+- `src/pages/AttemptQueue.jsx` and `AttemptDetails.jsx`: bank queues, reference lookup and task detail; intake pages remount when the current assignment changes so data from the previous workspace is discarded.
+- `src/pages/EligibilityForm.jsx`: explicit assessment fields and manual screener decision; no automatic clinical cutoffs. Deferral requires a reason; temporary/permanent date rules are checked by the server.
+- `src/pages/VisitTicket.jsx`: scoped ticket fetch and deterministic Code128 SVG; browser printing does not mutate attempt state or establish physical print completion. Errors leave queue/reference fallback available.
+- `src/pages/RequestWorkspace.jsx`: one plain request page with a search-first hospital form, hospital status list and bank worklist accept/reject actions; the server remains the authority for scope and matching.
+- `src/lib/api.js`: relative JSON requests, HttpOnly session-cookie transport, CSRF bootstrap/header and safe transport failures. Passwords and sessions are never saved in localStorage/sessionStorage.
 
-Run Laravel on `127.0.0.1:8001` and Vite with `npm run dev`. Vite forwards `/v1` requests to Laravel, so login works without a frontend environment file. To use another Laravel origin, set `VITE_BACKEND_ORIGIN` in `.env.local`. For a separate API origin in deployment, set `VITE_API_BASE_URL` including `/v1` and configure CORS; otherwise route `/v1` to Laravel on the same origin. Login calls `POST /v1/sessions` with `{email,password}` and consumes `{user,accessToken}`. Logout calls `DELETE /v1/sessions/current`. Tokens live only in React memory, so a reload signs out locally; no passwords or bearer tokens are persisted. If logout fails, the frontend warns that server revocation was not confirmed.
+Navigation uses capabilities returned by the server. Laravel rechecks actual roles/current assignments on every request; hiding a link is not authorization. Workspace previews remain public descriptions without operational data. Revoked assignments stop working on the server immediately; sessions refresh on browser focus and after writes/context changes.
 
-The session and user-management API routes are implemented; other operational routes in the API reference remain proposed. Real operational modules must implement authenticated requests, handle expired/deactivated sessions, and use authoritative server authorization. Frontend navigation is only a UX boundary. Do not expose the demo as authenticated backend access.
+## Checks
 
-## Design and source decisions
+```sh
+npm run check
+npm audit
+```
 
-Warm ivory, oxblood and muted sage; a custom droplet/cross logo; an original SVG/CSS journey illustration; shared form fields, buttons, dialogs, brand and network illustration. Google Fonts provide DM Sans and Manrope with local system fallbacks. No stock photography or remote image dependency.
+Component checks mock HTTP and are not integration evidence. The independent browser/API suites own real-stack coverage and the original access/intake cases. Phase5 component checks cover human identity confirmation, multiple-match handling, exact-ID reuse, generic cross-bank conflict privacy, contact-only editing, no-ticket queue access, role-specific screening controls, eligibility/deferral payloads, actual barcode rendering and honest print/failure feedback. The initial Phase5 test-hook mistake (a returned mock treated as cleanup) is retained in frontend-check-initial.log; the corrected final check is frontend-check-confirmation.log. No HTTP mock result is presented as API/system execution.
 
-Reference: `docs/BloodBank_Requirements.docx` (FR-01/02/17), `docs/role_permission_matrix.xlsx`, `docs/BACKEND_API_REFERENCE.md`, API conventions, software architecture and master ERD. Specialist role mappings remain proposed in the source; navigation reflects them without granting administrators implicit collection/laboratory powers. Bank-admin staff management is a navigation destination for same-bank limited assignment, not general account creation.
+Existing React19.3.1, Router7.18.5, Vite8.3.6 and Vitest5.1.0 versions are retained. Phase5 pins JsBarcode3.12.3 and updates the lockfile. [The official JsBarcode documentation](https://github.com/lindell/JsBarcode) defines the SVG/CODE128 API used here; no remote barcode service or donor data upload is involved. Verified Node26.10.0/npm11.19.1. Raw package lookup/install and component/build logs are under impl_docs/phase-5/evidence/frontend-*. Initial restricted registry/audit lookups failed with ENOTFOUND; normal network retries succeeded, final audit reports zero known vulnerabilities (not comprehensive security acceptance). A first formatting command used the repository-relative log path from the frontend working directory and exited before formatting; the corrected command used `../impl_docs/phase-5/evidence/` and succeeded. Failures were not application passes.
 
-Keyboard focus, semantic labels, native form validation, modal focus containment, reduced-motion support and responsive navigation are included. Replace preview privacy/support guidance with institution-specific content before production.
+## Optional ticket behavior
+
+Open a bank-scoped attempt, choose Prepare ticket, then Print ticket. The SVG encodes only that attempt's reference, with a readable reference printed alongside. A print dialog request is reported as a request, never as physical success. Browser APIs cannot reliably confirm paper output or a user cancelling the dialog; the page explicitly directs staff to check the printer. Simulated print exceptions are labeled in tests. Actual printer/scanner acceptance remains pending equipment and owner acceptance; the screening queue always works without either.
+
+## NFR controls and limits
+
+01-U loading/error/retry/responsive controls are implemented; approved browser/device/network budgets and measured qualification remain DEC07.01-P is a backend operation workload;01-F is not applicable because this phase adds no forecast jobs/reads.02-A/S use server capabilities/current assignment, no credential persistence and real session/CSRF transport; full security qualification remains unverified.03-I duplicate-submit prevention and cancellation UX accompany backend atomic writes; domain release/allocation/disposal/publication transactions are later scope.03-R backup/restore is backend/operations qualification, not proven by UI checks.04-A/U labels, native input validation, focusable errors, keyboard navigation and responsive forms have scoped assertions; full WCAG/manual screen-reader/representative-user/device acceptance still needs approved scope.05-M/T use readable separate pages, the lockfile, lint/build/component tests and independent integration/review.
+
+All five overall NFRs remain Unverified. Scoped Phase4 access and Phase5 intake rules are owner-approved; no NFR target, clinical cutoff or later collection/laboratory/disposal workflow is approved by these frontend checks.

@@ -120,8 +120,8 @@ Show one readable Gantt chart using the team’s selected schedule.
 
 Existing candidates:
 
-- `outputs/gantt-early-dec-2026/Blood_Bank_Graduation_1_Gantt_Early_December.xlsx`
-- `outputs/gantt-2026-10-25/Blood_Bank_Graduation_1_Waterfall_Gantt.xlsx`
+- `impl_docs/outputs/gantt-early-dec-2026/Blood_Bank_Graduation_1_Gantt_Early_December.xlsx`
+- `impl_docs/outputs/gantt-2026-10-25/Blood_Bank_Graduation_1_Waterfall_Gantt.xlsx`
 
 Use a complete chart with legible task labels and dates. The existing generator treats 8 December 2026 as an assumed deadline, so use the approved schedule when assembling the slide. Do not add a separate execution-stages slide.
 
