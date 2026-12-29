@@ -121,9 +121,24 @@ class SavedForecastTest extends TestCase
         ])]);
         (new RunForecast($id))->handle(app(PrototypeForecast::class));
 
-        Http::assertSent(fn ($request) => array_keys($request->data()) ===
-            ['prediction_date', 'blood_type', 'horizon_days', 'history']
-            && $request->data()['history'] === $expectedHistory);
+        Http::assertSentCount(1);
+        $request = Http::recorded()->first()[0];
+        $this->assertSame($url, $request->url());
+        $this->assertSame('POST', $request->method());
+
+        // MySQL JSON can reorder object keys. Preserve history order and strict value types.
+        $payload = $request->data();
+        ksort($payload);
+        foreach ($payload['history'] as $index => $day) {
+            ksort($day);
+            $payload['history'][$index] = $day;
+        }
+        $this->assertSame([
+            'blood_type' => 'A+',
+            'history' => $expectedHistory,
+            'horizon_days' => 7,
+            'prediction_date' => $today->toDateString(),
+        ], $payload);
         $this->getJson("/api/v1/forecasts/runs/{$id}")->assertOk()->assertJsonPath('data.status', 'succeeded');
         $this->getJson("/api/v1/forecasts/{$id}")->assertOk()->assertJsonCount(7, 'data.points')
             ->assertJsonCount(7, 'data.history')->assertJsonPath('data.points.0.predicted_units', '2.2500');
