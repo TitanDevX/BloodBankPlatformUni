@@ -1,0 +1,122 @@
+@startuml
+title FR-24 - Record Component Disposal - Sequence Diagram
+hide footbox
+
+actor "Inventory Staff" as Staff
+
+box "Client"
+  boundary "ComponentDisposalPage" as Page
+end box
+
+box "Server — Inventory"
+  control "ComponentDisposalController\nPresentation" as Controller
+  control "ComponentDisposalService\nBusiness Logic" as Service
+  entity "ComponentDisposalModel\nData Access" as Model
+end box
+
+database "Database" as DB
+
+alt Opened from an expiry notice
+  Staff -> Page : openComponentFromExpiryNotice(componentId)
+else Opened directly
+  Staff -> Page : openComponent(componentId)
+end
+
+activate Page
+Page -> Controller : getComponentForDisposal(componentId)
+activate Controller
+
+Controller -> Service : getComponentForDisposal(componentId)
+activate Service
+
+Service -> Model : findComponent(componentId)
+activate Model
+
+Model -> DB : readComponent(componentId)
+activate DB
+DB --> Model : componentResult
+deactivate DB
+
+Model --> Service : componentResult
+deactivate Model
+
+Service --> Controller : componentResult
+deactivate Service
+
+Controller --> Page : componentResult
+deactivate Controller
+
+alt Component exists
+  Page -> Page : displayComponentDetails(componentResult.component)
+else Component does not exist
+  Page -> Page : displayComponentNotFound()
+end
+
+deactivate Page
+
+opt Component exists
+  alt Identity confirmed and physical disposal occurred under applicable procedure
+    Staff -> Page : enterDisposalDetails(responsiblePerson, actualDisposalTime)
+    activate Page
+    deactivate Page
+
+    Staff -> Page : clickSaveButton()
+    activate Page
+
+    Page -> Controller : recordPhysicalDisposal(componentId,\nresponsiblePerson, actualDisposalTime)
+    activate Controller
+
+    Controller -> Service : recordPhysicalDisposal(componentId,\nresponsiblePerson, actualDisposalTime)
+    activate Service
+
+    Service -> Model : getCurrentDisposalContext(componentId)
+    activate Model
+
+    Model -> DB : readComponentStateAndExistingDisposal(componentId)
+    activate DB
+    DB --> Model : disposalContext
+    deactivate DB
+
+    Model --> Service : disposalContext
+    deactivate Model
+
+    Service -> Service : validateDisposalDataAndState(responsiblePerson,\nactualDisposalTime, disposalContext)
+    activate Service
+    Service --> Service : validationResult
+    deactivate Service
+
+    alt Data valid, component exists and no disposal record exists
+      Service -> Model : createDisposalAndMarkUnavailableOnce(componentId,\nresponsiblePerson, actualDisposalTime)
+      activate Model
+
+      Model -> DB : recordDisposalAndMarkUnavailableAtomicallyIfValidAndAbsent(\ncomponentId, responsiblePerson, actualDisposalTime)
+      activate DB
+      DB --> Model : recordingResult
+      deactivate DB
+
+      Model --> Service : recordingResult
+      deactivate Model
+
+    else Missing required data, component absent, invalid state or existing disposal
+      Service -> Service : buildRecordingRejection(validationResult)
+    end
+
+    Service --> Controller : recordingResult
+    deactivate Service
+
+    Controller --> Page : recordingResult
+    deactivate Controller
+
+    alt Disposal record saved and component unavailable
+      Page -> Page : displayDisposalConfirmation()
+    else Recording rejected or not completed
+      Page -> Page : displayRecordingFailure(recordingResult.reason)
+    end
+
+    deactivate Page
+
+  else Physical disposal has not occurred
+  end
+end
+
+@enduml
